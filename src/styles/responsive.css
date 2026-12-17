@@ -1,0 +1,111 @@
+@media (max-width: 820px) {
+  .fm-bar {
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  .fm-desktop {
+    display: none;
+  }
+
+  .fm-head {
+    padding: 0 5px;
+    gap: 3px;
+  }
+
+  .fm-head button {
+    padding: 0 5px;
+  }
+
+  .fm-brand {
+    font-size: 14px;
+  }
+
+  .fm-work {
+    grid-template-columns: minmax(0, 1fr) 4px minmax(0, 1fr);
+  }
+
+  .fm-bottomhint {
+    display: none;
+  }
+
+  .fm-guide {
+    padding: 4px 5px;
+  }
+
+  .fm-pane > .fm-head,
+  #rightPane > .fm-head {
+    padding: 4px 5px;
+    gap: 4px;
+  }
+
+  .fm-view-display > .fm-action-cluster {
+    justify-content: flex-start;
+  }
+
+  .fm-context {
+    padding: 3px 5px;
+  }
+
+  .fm-view-display button,
+  .fm-view-edit button,
+  .fm-view-display select,
+  .fm-view-edit select {
+    padding: 0 5px;
+  }
+
+  .fm-camera-tools {
+    bottom: 10px;
+  }
+
+  .fm-image-tool-toggle {
+    bottom: 10px;
+  }
+
+  .fm-image-tools {
+    bottom: 46px;
+  }
+}
+
+@media (max-width: 650px) {
+  .fm-project-dialog {
+    padding: 16px;
+  }
+
+  .fm-project-row {
+    gap: 2px;
+  }
+
+  .fm-project-row button {
+    padding: 0 5px;
+  }
+
+  .fm-project-new {
+    flex-wrap: wrap;
+  }
+
+  .fm-project-new input {
+    flex-basis: 150px;
+  }
+
+  .fm-project-info small {
+    max-width: 100%;
+  }
+
+  .fm-save-state {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+
+  .fm-dialog[open],
+  .fm-vcontext {
+    animation: none;
+  }
+}

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FrameMesh</title>
+    <meta
+      name="description"
+      content="回転動画の多視点アノテーションから三角形メッシュを構築するエディタ"
+    />
+    <meta name="page:icon" content="fas fa-cube" />
+    <meta name="page:color" content="#4176E6" />
+  </head>
+  <body>
+    <div class="fm-app">
+      <header class="fm-bar">
+        <div class="fm-brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M12 2 22 7.5v9L12 22 2 16.5v-9L12 2Z M2 7.5 12 13 22 7.5 M12 13v9 M12 2v11"
+            />
+          </svg>
+          FrameMesh
+        </div>
+        <span class="fm-sep"></span>
+        <button class="fm-primary" id="importBtn">素材を開く</button>
+        <button id="openProject">プロジェクト</button>
+        <button id="save" title="プロジェクトをこのブラウザに保存">保存</button>
+        <span id="autosaveStatus" class="fm-save-state" aria-live="polite">未保存</span>
+        <span class="fm-sep"></span>
+        <button id="undo" title="Ctrl+Z">↶ 戻す</button>
+        <button id="redo" title="Ctrl+Shift+Z">↷</button>
+        <span class="fm-spacer"></span>
+        <span id="sourceName" class="fm-meta fm-desktop">無題</span>
+        <button id="theme" title="テーマ切替">◐</button>
+        <button id="obj" class="fm-outline">OBJ</button>
+        <button id="glb" class="fm-outline">GLB</button>
+      </header>
+
+      <main class="fm-work" id="work">
+        <section class="fm-pane" id="leftPane">
+          <div class="fm-head fm-view-display">
+            <div class="fm-view-title">
+              <strong>2Dビュー</strong>
+              <span class="fm-meta" id="frameLabel">—</span>
+            </div>
+            <span class="fm-spacer"></span>
+            <div class="fm-action-cluster" role="group" aria-label="2D表示設定">
+              <span id="referenceProjection" class="fm-meta fm-desktop">平行投影</span>
+              <button id="overlayBtn" aria-pressed="true">メッシュ</button>
+              <button id="gridBtn" aria-pressed="true">原点</button>
+              <button id="xrayBtn" aria-pressed="false" title="2D画像上の隠れたメッシュを表示">
+                X-Ray
+              </button>
+              <button id="reset2" title="表示をリセット">全体表示</button>
+            </div>
+          </div>
+
+          <div class="fm-head fm-view-edit" role="toolbar" aria-label="2D編集">
+            <div class="fm-action-cluster">
+              <label class="fm-mode" for="boxTarget2">選択</label>
+              <select id="boxTarget2" aria-label="2Dの選択対象" title="2Dのクリック・矩形選択対象">
+                <option value="vertex">頂点</option>
+                <option value="edge">辺</option>
+                <option value="face">面</option>
+              </select>
+              <button
+                id="boxSelect2"
+                class="fm-outline"
+                aria-pressed="false"
+                title="矩形選択（Shift＋ドラッグでも開始）"
+              >
+                矩形選択
+              </button>
+            </div>
+            <span class="fm-sep"></span>
+            <div class="fm-action-cluster">
+              <button id="remove2" title="選択要素を削除（2D・3D共通、Delete）">削除</button>
+              <button id="unlink2" title="選択した2頂点の辺接続を解除（2D・3D共通）">辺解除</button>
+            </div>
+            <span class="fm-spacer"></span>
+            <button id="clearSelection" hidden>選択解除</button>
+          </div>
+
+          <div class="fm-guide fm-context">
+            <span id="guideText">素材を開いて開始</span>
+            <button class="fm-outline" id="matchBtn" hidden>対応位置を指定</button>
+          </div>
+
+          <div class="fm-stage" id="leftStage">
+            <canvas id="c2" class="fm-canvas" tabindex="0"></canvas>
+            <div class="fm-empty" id="empty">
+              <strong>画像・回転動画を開く</strong>
+              <span>動画を選択した後、編集するフレーム数を指定できます</span>
+              <button class="fm-primary" id="emptyImport">ファイルを選択</button>
+            </div>
+            <div class="fm-overlay" id="leftInfo" hidden>
+              <span id="selectionHint" class="fm-tag" hidden></span>
+            </div>
+            <button
+              id="imageToolsToggle"
+              class="fm-image-tool-toggle fm-outline"
+              hidden
+              aria-pressed="false"
+              title="画像合わせパネルを表示"
+            >
+              画像合わせ
+            </button>
+            <div class="fm-image-tools" id="imageTools" hidden role="group" aria-label="画像合わせ">
+              <div class="fm-tool-title">
+                <strong>画像合わせ</strong>
+                <span class="fm-tool-sub">全フレーム共通</span>
+              </div>
+              <div class="fm-image-grid">
+                <label for="imageOffsetRange">画像Y</label>
+                <input
+                  id="imageOffsetRange"
+                  type="range"
+                  min="-1.20"
+                  max="1.20"
+                  step="0.01"
+                  value="0"
+                />
+                <input
+                  id="imageOffsetY"
+                  type="number"
+                  min="-1.20"
+                  max="1.20"
+                  step="0.01"
+                  value="0"
+                  aria-label="画像の縦位置補正"
+                />
+              </div>
+              <div class="fm-tool-note">
+                画像Yで足元を原点（Y=0）に合わせます。全フレームに適用。
+              </div>
+              <div class="fm-tool-actions">
+                <button id="imageReset" class="fm-outline">リセット</button>
+              </div>
+            </div>
+            <div class="fm-bottomhint">
+              <span>頂点モード：追加・辺接続・位置修正</span>
+              <span>右クリック：解除　中ドラッグ：パン</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="fm-split" id="split"></div>
+
+        <section class="fm-pane" id="rightPane">
+          <div class="fm-head fm-view-display">
+            <div class="fm-view-title">
+              <strong>3Dビュー</strong>
+            </div>
+            <span class="fm-spacer"></span>
+            <div class="fm-action-cluster" role="group" aria-label="3D表示設定">
+              <select
+                id="projection"
+                aria-label="3Dビューの投影方式"
+                title="3Dビューの投影方式（撮影カメラには影響しません）"
+              >
+                <option value="persp">透視投影</option>
+                <option value="ortho">平行投影</option>
+              </select>
+              <select id="renderMode" aria-label="3D描画方法">
+                <option value="solid">ソリッド</option>
+                <option value="wire">ワイヤーフレーム</option>
+                <option value="normal">法線（ビュー）</option>
+                <option value="normalWorld">法線（ワールド）</option>
+              </select>
+              <button id="wire" aria-pressed="true" title="面の上に辺を重ねる">辺</button>
+              <button
+                id="normalArrows"
+                aria-pressed="false"
+                title="面中心から法線方向を細い矢印で表示（画面上で最大22px）。裏側はX-Rayで表示"
+              >
+                法線矢印
+              </button>
+              <button
+                id="xray3Btn"
+                aria-pressed="false"
+                title="3Dビューで面に隠れた辺・頂点・法線を表示"
+              >
+                X-Ray
+              </button>
+              <button
+                id="reset3"
+                title="原点を中心に3D視点を初期化（登録カメラは変更しません）"
+              >
+                視点リセット
+              </button>
+            </div>
+          </div>
+
+          <div class="fm-head fm-view-edit" role="toolbar" aria-label="3D編集">
+            <div class="fm-action-cluster">
+              <label class="fm-mode" for="boxTarget">選択</label>
+              <select id="boxTarget" aria-label="3Dの選択対象" title="3Dのクリック・矩形選択対象">
+                <option value="vertex">頂点</option>
+                <option value="edge">辺</option>
+                <option value="face">面</option>
+              </select>
+              <button
+                id="boxSelect"
+                class="fm-outline"
+                aria-pressed="false"
+                title="矩形選択（Shift＋ドラッグでも開始）"
+              >
+                矩形選択
+              </button>
+            </div>
+            <span class="fm-sep"></span>
+            <div class="fm-action-cluster">
+              <button id="remove" title="選択要素を削除（2D・3D共通、Delete）">削除</button>
+              <button id="unlink" title="選択した2頂点の辺接続を解除（2D・3D共通）">辺解除</button>
+              <button id="flipFaces" title="選択した面の法線を反転">面反転</button>
+            </div>
+            <span class="fm-spacer"></span>
+            <div class="fm-action-cluster fm-mesh-lists">
+              <div class="fm-pop-anchor">
+                <button
+                  id="groupBtn"
+                  class="fm-outline"
+                  aria-expanded="false"
+                  aria-controls="groupPop"
+                >
+                  グループ ▾
+                </button>
+                <div class="fm-pop" id="groupPop" hidden></div>
+              </div>
+              <div class="fm-pop-anchor">
+                <button id="vertexBtn" aria-expanded="false" aria-controls="vertexPop">
+                  頂点一覧 ▾
+                </button>
+                <div class="fm-pop" id="vertexPop" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fm-guide fm-context">
+            <span id="selectionCount" class="fm-meta">未選択</span>
+            <button id="focus3" title="選択した要素を中心に視点移動（F）">選択に移動</button>
+            <button id="clearBatch" hidden>選択解除</button>
+          </div>
+
+          <div class="fm-stage">
+            <canvas id="gl3" aria-hidden="true"></canvas>
+            <canvas id="c3" class="fm-canvas" tabindex="0"></canvas>
+
+            <div id="vertexContext3" class="fm-vcontext" role="group" aria-label="頂点の操作" hidden>
+              <h3 id="refTitle3"></h3>
+              <p id="refDest3"></p>
+              <div class="fm-vsection">
+                <p>軸ガイド</p>
+                <div class="fm-vrow">
+                  <button data-guide="0" aria-pressed="false">X</button>
+                  <button data-guide="1" aria-pressed="false">Y</button>
+                  <button data-guide="2" aria-pressed="false">Z</button>
+                </div>
+              </div>
+              <div class="fm-vsection">
+                <p>ミラー位置（原点基準）</p>
+                <div class="fm-vrow">
+                  <button data-mirror="0" aria-pressed="false">X</button>
+                  <button data-mirror="1" aria-pressed="false">Y</button>
+                  <button data-mirror="2" aria-pressed="false">Z</button>
+                </div>
+              </div>
+              <div class="fm-vsection">
+                <button class="fm-vaction" id="copyRef3">元の位置を現在のグループに複製</button>
+                <button class="fm-vaction" id="copyMirror3">
+                  ミラー位置を現在のグループに複製
+                </button>
+                <button class="fm-vaction" id="clearRef3">ガイド・ゴーストを消去</button>
+              </div>
+            </div>
+
+            <div class="fm-camera-tools" role="group" aria-label="撮影カメラ設定（現在フレーム）">
+              <div class="fm-camera-heading">
+                <strong>撮影カメラ</strong>
+                <div class="fm-camera-status">
+                  <span id="camLabel" class="fm-tag"></span>
+                </div>
+                <span id="cameraFrame" class="fm-meta">—</span>
+              </div>
+              <div class="fm-camera-row">
+                <label class="fm-camera-position" for="cameraAngle">
+                  角度
+                  <input
+                    id="cameraAngle"
+                    type="number"
+                    step="0.1"
+                    placeholder="未登録"
+                    aria-label="現在のカメラ角度"
+                    title="円軌道上の角度。Enterで適用"
+                  />°
+                </label>
+                <button id="lock" class="fm-outline" title="現在のフレームだけを確定">
+                  カメラを確定
+                </button>
+              </div>
+              <button id="cameraSettingsToggle" aria-expanded="false" class="fm-outline">
+                共通カメラ設定 ▾
+              </button>
+              <div id="cameraSettings" hidden>
+                <div class="fm-image-grid">
+                  <label for="cameraHeightRange">カメラ高</label>
+                  <input
+                    id="cameraHeightRange"
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value="0"
+                  />
+                  <input
+                    id="cameraHeight"
+                    type="number"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value="0"
+                    aria-label="カメラの高さ"
+                  />
+                  <label for="perspectiveRange">透視の強さ</label>
+                  <input
+                    id="perspectiveRange"
+                    type="range"
+                    min="0"
+                    max="0.35"
+                    step="0.005"
+                    value="0"
+                  />
+                  <input
+                    id="perspectiveAmount"
+                    type="number"
+                    min="0"
+                    max="0.35"
+                    step="0.005"
+                    value="0"
+                    aria-label="透視の強さ"
+                  />
+                </div>
+                <div class="fm-tool-note" id="cameraOpticsInfo"></div>
+                <div class="fm-tool-note">
+                  全フレーム共通 ·
+                  カメラは回転軸の画像中心高を向きます。高さは画像内の位置（下端 −1、中央 0、上端
+                  1）。左ビューの青線は表示専用。軌道の半径表示は模式的です。
+                </div>
+              </div>
+            </div>
+
+            <div class="fm-overlay">
+              <span id="meshStat" class="fm-tag">0 頂点 · 0 辺 · 0 面</span>
+              <span id="unknownStat" class="fm-tag" hidden></span>
+            </div>
+
+            <div class="fm-bottomhint">
+              <span>クリック：選択　空白ドラッグ：回転　中ドラッグ：パン</span>
+              <span>カメラ：クリックで選択／ドラッグで位置調整</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <section class="fm-timeline">
+        <div class="fm-timehead">
+          <strong>フレーム</strong>
+          <span class="fm-meta" id="timeText">フレームなし</span>
+          <span class="fm-spacer"></span>
+          <span class="fm-meta fm-desktop">全フレーム</span>
+          <div class="fm-action-cluster" role="group" aria-label="全フレームのカメラ推定">
+            <button id="solve" class="fm-outline">カメラ再推定</button>
+            <button id="track" class="fm-outline" title="自動特徴追跡をやり直す">再追跡</button>
+            <button id="flip">回転方向反転</button>
+          </div>
+          <span class="fm-sep"></span>
+          <span class="fm-meta" id="solveSummary">カメラ 0/0</span>
+          <span class="fm-meta" id="featureStat">特徴追跡なし</span>
+        </div>
+        <div id="strip" class="fm-strip"></div>
+      </section>
+
+      <footer class="fm-foot">
+        <span id="status">準備完了</span>
+        <span class="fm-spacer"></span>
+        <span class="fm-legend"><i class="fm-sw" style="background: var(--blue)"></i>手動観測</span>
+        <span class="fm-legend"><i class="fm-sw" style="background: var(--green)"></i>自動追跡</span>
+        <span class="fm-legend"><i class="fm-sw" style="background: var(--amber)"></i>未確定</span>
+        <span id="errorText"></span>
+      </footer>
+    </div>
+
+    <input type="file" id="files" accept="image/*,video/*" multiple hidden />
+    <input type="file" id="projectFile" accept=".json,.framemesh" hidden />
+    <div id="progress" class="fm-progress" hidden><div></div></div>
+    <div id="toast" class="fm-toast"></div>
+
+    <dialog id="projectDialog" class="fm-dialog fm-project-dialog" aria-labelledby="projectTitle">
+      <div class="fm-project-head">
+        <h2 id="projectTitle">プロジェクト</h2>
+        <button id="closeProjects" aria-label="閉じる">閉じる</button>
+      </div>
+      <p>
+        プロジェクトはこのブラウザに自動保存されます。素材・メッシュ・カメラ設定をまとめて復元できます。
+      </p>
+      <form id="newProjectForm" class="fm-project-new">
+        <input
+          id="newProjectName"
+          placeholder="新規プロジェクト名"
+          aria-label="新規プロジェクト名"
+          maxlength="100"
+          autocomplete="off"
+        />
+        <button type="submit" class="fm-primary">＋ 新規作成</button>
+      </form>
+      <div class="fm-project-section">
+        <span>保存済みプロジェクト</span>
+        <span id="projectCount" class="fm-meta"></span>
+      </div>
+      <div id="projectList" class="fm-project-list">
+        <div class="fm-project-empty">読み込み中…</div>
+      </div>
+      <div class="fm-project-footer">
+        <button id="importProject" class="fm-outline">ファイルから開く</button>
+        <button id="exportProject" class="fm-outline">ファイルに書き出す</button>
+        <span class="fm-spacer"></span>
+        <span id="projectStorageStatus" class="fm-save-state">ローカル保存</span>
+      </div>
+    </dialog>
+
+    <dialog id="importDialog" class="fm-dialog" aria-labelledby="importTitle">
+      <form id="importForm">
+        <h2 id="importTitle">編集フレーム数を選択</h2>
+        <p>回転動画から編集に使う画像を抽出します。</p>
+        <div class="fm-filename" id="importFilename"></div>
+        <fieldset>
+          <legend>編集するフレーム数</legend>
+          <div class="fm-countgrid">
+            <label><input type="radio" name="frameCount" value="4" /><span>4 枚</span></label>
+            <label><input type="radio" name="frameCount" value="6" /><span>6 枚</span></label>
+            <label><input type="radio" name="frameCount" value="8" checked /><span>8 枚</span></label>
+            <label><input type="radio" name="frameCount" value="12" /><span>12 枚</span></label>
+            <label><input type="radio" name="frameCount" value="16" /><span>16 枚</span></label>
+            <label><input type="radio" name="frameCount" value="24" /><span>24 枚</span></label>
+          </div>
+        </fieldset>
+        <p class="fm-smallprint">
+          カメラ推定用の中間画像は自動で解析し、編集画面には表示しません。読み込み後は枚数を変更できません。
+        </p>
+        <div class="fm-dialog-actions">
+          <button type="button" id="cancelImport">キャンセル</button>
+          <button type="submit" class="fm-primary" id="startImport">8 枚で読み込む</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="renameDialog" class="fm-dialog" aria-labelledby="renameTitle">
+      <form id="renameForm">
+        <h2 id="renameTitle">メッシュ名を変更</h2>
+        <label class="fm-name-label" for="meshName">名前</label>
+        <input
+          id="meshName"
+          class="fm-name-input"
+          type="text"
+          required
+          autocomplete="off"
+          autofocus
+        />
+        <div class="fm-dialog-actions">
+          <button type="button" id="cancelRename">キャンセル</button>
+          <button type="submit" id="applyRename" class="fm-primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
